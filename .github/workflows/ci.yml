@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run Clippy
+        run: cargo clippy --locked --all-targets --all-features --offline -- -D warnings
+      - name: Run tests offline
+        run: cargo test --locked --all-targets --offline
+      - name: Generate fixture offline
+        run: cargo run --locked --offline --quiet -- generate --seed ci-fixture --out target/ci-fixture
+      - name: Replay fixture offline
+        run: cargo run --locked --offline --quiet -- replay --bundle target/ci-fixture
+      - name: Generate batch serially and in parallel offline
+        run: |
+          cargo run --locked --offline --quiet -- batch --seeds ci-a,ci-b,ci-c,ci-d --out target/ci-batch-serial --jobs 1
+          cargo run --locked --offline --quiet -- batch --seeds ci-a,ci-b,ci-c,ci-d --out target/ci-batch-parallel --jobs 2
+          diff -r target/ci-batch-serial target/ci-batch-parallel
+      - name: Replay batch offline
+        run: cargo run --locked --offline --quiet -- replay --bundle target/ci-batch-serial

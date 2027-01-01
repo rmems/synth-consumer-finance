@@ -15,6 +15,41 @@ A fictional household receives a statement for $720.00. A $95.00 payment posts, 
 
 The model sees only documents available at that checkpoint. Independent checks use the full event history. Every variant of the case stays in one dataset split.
 
+## Offline generator and replay
+
+The bootstrap CLI turns one seed into a fictional USD debt case offline. It writes four files into the output directory:
+
+- `case.json` - the chronological, versioned case: family, household, account, claim, evidence and events. Records carry stable IDs and effective/observation dates; monetary amounts are integer minor units with an explicit currency (`USD`).
+- `assistant_input.json` - the limited checkpoint view. Only records observable on or before the checkpoint date are included; future events, the later itemization, case-family/variant links, hidden links and verifier answers are withheld.
+- `answer_key.json` - the verifier answers. At the checkpoint the claimed amount is `65000` minor units and the ledger-supported verified amount is `62500`; the `2500` difference is `unexplained`. After the itemization arrives, the arithmetic is explained as a `2500` fee line item while fee support stays `unverified`. Hidden links and withheld future IDs are listed separately.
+- `manifest.json` - seed, generator version, schema version, input hash, SHA-256 output hashes, combined output hash and replay instructions.
+
+Commands (no network, model or paid service is required; the crate has no external dependencies):
+
+```sh
+cargo run --offline --quiet -- generate --seed cf1-demo --out out/cf1-demo
+cargo run --offline --quiet -- replay --bundle out/cf1-demo
+```
+
+Serial and parallel batch generation produce byte-for-byte identical output:
+
+```sh
+cargo run --offline --quiet -- batch --seeds cf1-a,cf1-b,cf1-c,cf1-d --out out/batch --jobs 4
+cargo run --offline --quiet -- replay --bundle out/batch
+```
+
+Example fictional case: the statement starts at $720.00, a $95.00 payment posts, and a collection notice claims $650.00. The ledger supports $625.00; the $25.00 difference stays unexplained until the later itemization lists a $25.00 fee.
+
+The tests cover malformed input, missing evidence, unexpected amounts, deterministic output and serial versus parallel batch output. Checks (also run in CI via [.github/workflows/ci.yml](.github/workflows/ci.yml)):
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --locked --all-targets --all-features --offline -- -D warnings
+cargo test --locked --offline
+cargo run --locked --offline --quiet -- generate --seed ci-fixture --out target/ci-fixture
+cargo run --locked --offline --quiet -- replay --bundle target/ci-fixture
+```
+
 ## Roadmap
 
 | Milestone | Planned work |

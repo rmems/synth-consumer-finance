@@ -1,0 +1,8 @@
+[package]
+name = "synth-consumer-finance"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Offline generator for fictional consumer-finance cases with a replayable answer key"
+
+[dependencies]
